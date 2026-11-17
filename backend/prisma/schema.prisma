@@ -1,0 +1,251 @@
+// backend/prisma/schema.prisma
+// ฐานข้อมูลระบบแจ้งซ่อมอุปกรณ์ (Equipment Repair Management System) — 12 ตาราง
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- ENUMs ----------
+
+enum UserRole {
+  admin
+  officer
+  technician
+  user
+}
+
+enum RepairPriority {
+  low
+  medium
+  high
+  urgent
+}
+
+enum RepairStatus {
+  pending      // รอตรวจสอบ
+  approved     // อนุมัติแล้ว (รอมอบหมาย)
+  rejected     // ปฏิเสธ
+  assigned     // มอบหมายช่างแล้ว
+  in_progress  // กำลังซ่อม
+  completed    // เสร็จสิ้น
+  cancelled    // ยกเลิก
+}
+
+// ================= กลุ่มที่ 1: ข้อมูลพื้นฐาน (Master Data) =================
+
+// 1. departments — ข้อมูลหน่วยงาน
+model Department {
+  id          Int      @id @default(autoincrement()) @map("department_id")
+  name        String   @map("department_name") @db.VarChar(150)
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  users User[]
+
+  @@map("departments")
+}
+
+// 2. users — ข้อมูลผู้ใช้งาน
+model User {
+  id           Int         @id @default(autoincrement()) @map("user_id")
+  departmentId Int?        @map("department_id")
+  fullName     String      @map("full_name") @db.VarChar(150)
+  email        String      @unique @db.VarChar(150)
+  password     String      @db.VarChar(255) // Hash
+  phone        String?     @db.VarChar(30)
+  role         UserRole    @default(user)
+  isActive     Boolean     @default(true) @map("is_active")
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  requests            RepairRequest[]       @relation("Requester")
+  assignmentsAsTech   RepairAssignment[]    @relation("AssignmentTechnician")
+  assignmentsGiven    RepairAssignment[]    @relation("AssignmentAssignedBy")
+  statusChanges       RepairStatusHistory[]
+  workLogs            RepairWorkLog[]
+  feedbacks           RepairFeedback[]
+  notifications       Notification[]
+
+  @@map("users")
+}
+
+// 3. buildings — ข้อมูลอาคารและห้อง (รวมในตารางเดียว)
+model Building {
+  id           Int      @id @default(autoincrement()) @map("building_id")
+  buildingName String   @map("building_name") @db.VarChar(150)
+  buildingCode String?  @map("building_code") @db.VarChar(30)
+  floorNumber  String?  @map("floor_number") @db.VarChar(20)
+  roomNumber   String?  @map("room_number") @db.VarChar(30)
+  roomName     String?  @map("room_name") @db.VarChar(150)
+  description  String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  equipment Equipment[]
+  requests  RepairRequest[]
+
+  @@map("buildings")
+}
+
+// 4. equipment_categories — ประเภทอุปกรณ์
+model EquipmentCategory {
+  id          Int     @id @default(autoincrement()) @map("category_id")
+  name        String  @map("category_name") @db.VarChar(150)
+  description String?
+
+  equipment Equipment[]
+
+  @@map("equipment_categories")
+}
+
+// 5. equipment — ทะเบียนอุปกรณ์
+model Equipment {
+  id           Int     @id @default(autoincrement()) @map("equipment_id")
+  categoryId   Int?    @map("category_id")
+  buildingId   Int?    @map("building_id")
+  code         String  @unique @map("equipment_code") @db.VarChar(50)
+  name         String  @map("equipment_name") @db.VarChar(150)
+  brand        String? @db.VarChar(100)
+  model        String? @db.VarChar(100)
+  serialNumber String? @map("serial_number") @db.VarChar(100)
+  status       String  @default("available") @db.VarChar(30) // available, in_repair, retired
+
+  category EquipmentCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  building Building?          @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  requests RepairRequest[]
+
+  @@map("equipment")
+}
+
+// ================= กลุ่มที่ 2: กระบวนการแจ้งซ่อม (Repair Management) =================
+
+// 6. repair_requests — ใบแจ้งซ่อม
+model RepairRequest {
+  id          Int            @id @default(autoincrement()) @map("request_id")
+  requesterId Int            @map("requester_id")
+  equipmentId Int?           @map("equipment_id") // NULL ได้ กรณีแจ้งซ่อมสถานที่
+  buildingId  Int?           @map("building_id")
+  title       String         @db.VarChar(200)
+  description String
+  priority    RepairPriority @default(medium)
+  status      RepairStatus   @default(pending)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  requester User       @relation("Requester", fields: [requesterId], references: [id])
+  equipment Equipment? @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
+  building  Building?  @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+
+  attachments   RepairAttachment[]
+  assignments   RepairAssignment[]
+  statusHistory RepairStatusHistory[]
+  workLogs      RepairWorkLog[]
+  feedback      RepairFeedback?
+  notifications Notification[]
+
+  @@index([status])
+  @@index([requesterId])
+  @@map("repair_requests")
+}
+
+// 7. repair_attachments — ไฟล์แนบคำร้อง
+model RepairAttachment {
+  id         Int      @id @default(autoincrement()) @map("attachment_id")
+  requestId  Int      @map("request_id")
+  fileName   String   @map("file_name") @db.VarChar(255)
+  filePath   String   @map("file_path")
+  fileType   String?  @map("file_type") @db.VarChar(100)
+  uploadedAt DateTime @default(now()) @map("uploaded_at")
+
+  request RepairRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@map("repair_attachments")
+}
+
+// 8. repair_assignments — การมอบหมายงาน
+model RepairAssignment {
+  id           Int      @id @default(autoincrement()) @map("assignment_id")
+  requestId    Int      @map("request_id")
+  technicianId Int      @map("technician_id")
+  assignedById Int      @map("assigned_by")
+  assignedAt   DateTime @default(now()) @map("assigned_at")
+  note         String?
+
+  request    RepairRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  technician User          @relation("AssignmentTechnician", fields: [technicianId], references: [id])
+  assignedBy User          @relation("AssignmentAssignedBy", fields: [assignedById], references: [id])
+
+  @@map("repair_assignments")
+}
+
+// 9. repair_status_history — ประวัติสถานะ
+model RepairStatusHistory {
+  id          Int           @id @default(autoincrement()) @map("history_id")
+  requestId   Int           @map("request_id")
+  changedById Int           @map("changed_by")
+  oldStatus   RepairStatus? @map("old_status")
+  newStatus   RepairStatus  @map("new_status")
+  note        String?
+  changedAt   DateTime      @default(now()) @map("changed_at")
+
+  request   RepairRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  changedBy User          @relation(fields: [changedById], references: [id])
+
+  @@map("repair_status_history")
+}
+
+// 10. repair_work_logs — บันทึกการทำงานซ่อม
+model RepairWorkLog {
+  id              Int       @id @default(autoincrement()) @map("work_log_id")
+  requestId       Int       @map("request_id")
+  technicianId    Int       @map("technician_id")
+  workDescription String    @map("work_description")
+  laborCost       Decimal?  @map("labor_cost") @db.Decimal(10, 2)
+  startedAt       DateTime? @map("started_at")
+  completedAt     DateTime? @map("completed_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  request    RepairRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  technician User          @relation(fields: [technicianId], references: [id])
+
+  @@map("repair_work_logs")
+}
+
+// ================= กลุ่มที่ 3: ติดตามผลและการแจ้งเตือน =================
+
+// 11. repair_feedback — การประเมินความพึงพอใจ
+model RepairFeedback {
+  id        Int      @id @default(autoincrement()) @map("feedback_id")
+  requestId Int      @unique @map("request_id")
+  userId    Int      @map("user_id")
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  request RepairRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id])
+
+  @@map("repair_feedback")
+}
+
+// 12. notifications — การแจ้งเตือน
+model Notification {
+  id        Int      @id @default(autoincrement()) @map("notification_id")
+  userId    Int      @map("user_id")
+  requestId Int?     @map("request_id")
+  title     String   @db.VarChar(200)
+  message   String
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  request RepairRequest? @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
