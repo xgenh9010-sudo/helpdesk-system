@@ -71,6 +71,7 @@ model User {
   workLogs            RepairWorkLog[]
   feedbacks           RepairFeedback[]
   notifications       Notification[]
+  activityLogs        ActivityLog[]
 
   @@map("users")
 }
@@ -205,7 +206,9 @@ model RepairWorkLog {
   requestId       Int       @map("request_id")
   technicianId    Int       @map("technician_id")
   workDescription String    @map("work_description")
-  laborCost       Decimal?  @map("labor_cost") @db.Decimal(10, 2)
+  partsUsed       String?   @map("parts_used")
+  partsCost       Decimal?  @map("parts_cost") @db.Decimal(10, 2)
+  specUpgradeNote String?   @map("spec_upgrade_note")
   startedAt       DateTime? @map("started_at")
   completedAt     DateTime? @map("completed_at")
   createdAt       DateTime  @default(now()) @map("created_at")
@@ -248,4 +251,22 @@ model Notification {
 
   @@index([userId, isRead])
   @@map("notifications")
+}
+
+// 13. activity_logs — ประวัติการใช้งานระบบ (Log)
+model ActivityLog {
+  id         Int      @id @default(autoincrement()) @map("log_id")
+  userId     Int?     @map("user_id")
+  action     String   @db.VarChar(100)
+  entityType String?  @map("entity_type") @db.VarChar(50)
+  entityId   Int?     @map("entity_id")
+  detail     String?
+  ipAddress  String?  @map("ip_address") @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@map("activity_logs")
 }

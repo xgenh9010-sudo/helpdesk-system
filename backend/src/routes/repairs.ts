@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { logActivity } from '../lib/activityLog';
 import type { Request } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -10,7 +11,7 @@ import { prisma } from '../lib/prisma';
 import { requireAuth, requireRole } from '../lib/auth';
 import { HttpError, handleError, isNonEmptyString, optId, optStr, parseId } from '../lib/http';
 import { changeStatus, notify, runTx, userIdsByRole } from '../lib/workflow';
-import { sendRepairCompletedEmail } from '../lib/mailer';
+import { sendRepairAssignedEmail, sendRepairCompletedEmail } from '../lib/mailer';
 
 const router = Router();
 router.use(requireAuth);
@@ -88,6 +89,95 @@ const requireId = (raw: unknown) => {
 const ensureStatus = (current: RepairStatus, allowed: RepairStatus[], action: string) => {
   if (!allowed.includes(current)) throw new HttpError(409, `ไม่สามารถ${action}ได้ในสถานะปัจจุบัน`);
 };
+
+async function deleteAttachmentFiles(filePaths: string[]) {
+  const uploadRoot = UPLOAD_DIR + path.sep;
+  await Promise.all(
+    filePaths.map((fp) => {
+      const fileName = path.basename(fp);
+      const fullPath = path.resolve(UPLOAD_DIR, fileName);
+      if (!fullPath.startsWith(uploadRoot)) return Promise.resolve();
+      return fs.promises.unlink(fullPath).catch(() => {});
+    }),
+  );
+}
+
+// ---------- ล้างข้อมูลการซ่อม (Admin เท่านั้น) ----------
+router.post('/clear', requireRole('admin'), async (req, res) => {
+  try {
+    const scope = req.body?.scope;
+    if (scope !== 'all' && scope !== 'closed') {
+      throw new HttpError(400, 'กรุณาระบุรูปแบบการล้างข้อมูลที่ถูกต้อง (all หรือ closed)');
+    }
+
+    const where: Prisma.RepairRequestWhereInput =
+      scope === 'closed' ? { status: { in: ['completed', 'rejected', 'cancelled'] } } : {};
+
+    const result = await runTx(async (tx) => {
+      const attachments = await tx.repairAttachment.findMany({
+        where: { request: where },
+        select: { filePath: true },
+      });
+      const deleted = await tx.repairRequest.deleteMany({ where });
+      const resetEquipment =
+        scope === 'all'
+          ? await tx.equipment.updateMany({ where: { status: 'in_repair' }, data: { status: 'available' } })
+          : { count: 0 };
+
+      return {
+        deletedCount: deleted.count,
+        resetEquipmentCount: resetEquipment.count,
+        filePaths: attachments.map((a) => a.filePath),
+      };
+    });
+
+    await deleteAttachmentFiles(result.filePaths);
+
+    res.json({
+      message:
+        result.deletedCount > 0
+          ? `ล้างข้อมูลการซ่อมเรียบร้อยแล้ว (${result.deletedCount} รายการ)`
+          : 'ไม่มีข้อมูลการซ่อมที่ตรงตามเงื่อนไข',
+      deletedCount: result.deletedCount,
+      resetEquipmentCount: result.resetEquipmentCount,
+    });
+  } catch (e) {
+    handleError(res, e);
+  }
+});
+
+// ---------- ลบคำร้องแจ้งซ่อมรายรายการ (Admin เท่านั้น) ----------
+router.delete('/:id', requireRole('admin'), async (req, res) => {
+  try {
+    const id = requireId(req.params.id);
+    const existing = await prisma.repairRequest.findUnique({
+      where: { id },
+      include: { attachments: { select: { filePath: true } } },
+    });
+    if (!existing) throw new HttpError(404, 'ไม่พบคำร้องนี้');
+
+    await runTx(async (tx) => {
+      await tx.repairRequest.delete({ where: { id } });
+
+      if (existing.equipmentId && existing.status === 'in_progress') {
+        const otherInProgress = await tx.repairRequest.count({
+          where: { equipmentId: existing.equipmentId, status: 'in_progress' },
+        });
+        if (otherInProgress === 0) {
+          await tx.equipment.updateMany({
+            where: { id: existing.equipmentId, status: 'in_repair' },
+            data: { status: 'available' },
+          });
+        }
+      }
+    });
+
+    await deleteAttachmentFiles(existing.attachments.map((a) => a.filePath));
+    res.json({ message: `ลบคำร้อง #${id} เรียบร้อยแล้ว` });
+  } catch (e) {
+    handleError(res, e);
+  }
+});
 
 // ---------- 6. ติดตามสถานะ: รายการ ----------
 router.get('/', async (req, res) => {
@@ -255,6 +345,30 @@ router.post('/:id/cancel', async (req, res) => {
   }
 });
 
+const PRIORITY_LABELS: Record<RepairPriority, string> = {
+  low: 'ต่ำ',
+  medium: 'ปานกลาง',
+  high: 'สูง',
+  urgent: 'เร่งด่วน',
+};
+
+function formatRepairLabels(item: {
+  equipment?: { code: string; name: string } | null;
+  building?: { buildingName: string; floorNumber?: string | null; roomNumber?: string | null; roomName?: string | null } | null;
+}) {
+  const equipmentLabel = item.equipment ? `${item.equipment.code} - ${item.equipment.name}` : null;
+  const locationLabel = item.building
+    ? [
+        item.building.buildingName,
+        item.building.floorNumber ? `ชั้น ${item.building.floorNumber}` : null,
+        item.building.roomNumber ? `ห้อง ${item.building.roomNumber}` : item.building.roomName,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : null;
+  return { equipmentLabel, locationLabel };
+}
+
 // ---------- 5. มอบหมายงานให้ช่าง ----------
 router.post('/:id/assign', requireRole('officer', 'admin'), async (req, res) => {
   try {
@@ -282,7 +396,32 @@ router.post('/:id/assign', requireRole('officer', 'admin'), async (req, res) => 
         message: `คุณได้รับมอบหมายงาน "${r.title}"${note ? ` — ${note}` : ''}`,
       });
     });
-    res.json(await prisma.repairRequest.findUnique({ where: { id }, include: detailInclude }));
+
+    const updated = await prisma.repairRequest.findUnique({ where: { id }, include: detailInclude });
+    void logActivity({
+      action: 'repair_complete',
+      entityType: 'repair_request',
+      entityId: id,
+      detail: `ปิดงานซ่อมใบแจ้งซ่อม #${id}`,
+      req,
+    });
+    if (updated && tech.email) {
+      const { equipmentLabel, locationLabel } = formatRepairLabels(updated);
+      void sendRepairAssignedEmail({
+        to: tech.email,
+        technicianName: tech.fullName,
+        assignedByName: req.user!.fullName,
+        requestId: updated.id,
+        title: updated.title,
+        description: updated.description,
+        priorityLabel: PRIORITY_LABELS[updated.priority] || updated.priority,
+        requesterName: updated.requester.fullName,
+        equipmentLabel,
+        locationLabel,
+        note,
+      });
+    }
+    res.json(updated);
   } catch (e) {
     handleError(res, e);
   }
@@ -323,26 +462,37 @@ const parseDate = (v: unknown) => {
 const parseCost = (v: unknown) => {
   if (v === undefined || v === null || v === '') return null;
   const n = Number(v);
-  if (!Number.isFinite(n) || n < 0) throw new HttpError(400, 'ค่าแรงไม่ถูกต้อง');
+  if (!Number.isFinite(n) || n < 0) throw new HttpError(400, 'ราคาวัสดุ/อะไหล่ไม่ถูกต้อง');
   return new Prisma.Decimal(n.toFixed(2));
 };
+
+const optionalText = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 router.post('/:id/work-logs', requireRole('technician'), async (req, res) => {
   try {
     const id = requireId(req.params.id);
     const r = await ensureAssignedTech(req, id);
     ensureStatus(r.status, ['in_progress'], 'บันทึกการซ่อม');
-    const { workDescription } = req.body ?? {};
+    const { workDescription, partsUsed, partsCost, specUpgradeNote } = req.body ?? {};
     if (!isNonEmptyString(workDescription)) throw new HttpError(400, 'กรุณาระบุรายละเอียดการซ่อม');
     await prisma.repairWorkLog.create({
       data: {
         requestId: id,
         technicianId: req.user!.id,
         workDescription: workDescription.trim(),
-        laborCost: parseCost(req.body?.laborCost),
+        partsUsed: optionalText(partsUsed),
+        partsCost: parseCost(partsCost),
+        specUpgradeNote: optionalText(specUpgradeNote),
         startedAt: parseDate(req.body?.startedAt),
         completedAt: parseDate(req.body?.completedAt),
       },
+    });
+    void logActivity({
+      action: 'repair_work_log',
+      entityType: 'repair_request',
+      entityId: id,
+      detail: `บันทึกการซ่อมใบแจ้งซ่อม #${id}`,
+      req,
     });
     res.status(201).json(await prisma.repairRequest.findUnique({ where: { id }, include: detailInclude }));
   } catch (e) {
@@ -355,7 +505,7 @@ router.post('/:id/complete', requireRole('technician'), async (req, res) => {
     const id = requireId(req.params.id);
     const r = await ensureAssignedTech(req, id);
     ensureStatus(r.status, ['in_progress'], 'ปิดงาน');
-    const { workDescription } = req.body ?? {};
+    const { workDescription, partsUsed, partsCost, specUpgradeNote } = req.body ?? {};
     if (!isNonEmptyString(workDescription)) throw new HttpError(400, 'กรุณาสรุปผลการซ่อม');
     await runTx(async (tx) => {
       const started = await tx.repairStatusHistory.findFirst({
@@ -367,7 +517,9 @@ router.post('/:id/complete', requireRole('technician'), async (req, res) => {
           requestId: id,
           technicianId: req.user!.id,
           workDescription: workDescription.trim(),
-          laborCost: parseCost(req.body?.laborCost),
+          partsUsed: optionalText(partsUsed),
+          partsCost: parseCost(partsCost),
+          specUpgradeNote: optionalText(specUpgradeNote),
           startedAt: parseDate(req.body?.startedAt) ?? started?.changedAt ?? null,
           completedAt: new Date(),
         },
@@ -379,24 +531,22 @@ router.post('/:id/complete', requireRole('technician'), async (req, res) => {
       }
     });
     const updated = await prisma.repairRequest.findUnique({ where: { id }, include: detailInclude });
+    void logActivity({
+      action: 'repair_complete',
+      entityType: 'repair_request',
+      entityId: id,
+      detail: `ปิดงานซ่อมใบแจ้งซ่อม #${id}`,
+      req,
+    });
     if (updated?.requester?.email) {
-      const equipLabel = updated.equipment ? `${updated.equipment.code} - ${updated.equipment.name}` : null;
-      const locLabel = updated.building
-        ? [
-            updated.building.buildingName,
-            updated.building.floorNumber ? `ชั้น ${updated.building.floorNumber}` : null,
-            updated.building.roomNumber ? `ห้อง ${updated.building.roomNumber}` : updated.building.roomName,
-          ]
-            .filter(Boolean)
-            .join(' ')
-        : null;
+      const { equipmentLabel, locationLabel } = formatRepairLabels(updated);
       void sendRepairCompletedEmail({
         to: updated.requester.email,
         requesterName: updated.requester.fullName,
         requestId: updated.id,
         title: updated.title,
-        equipmentLabel: equipLabel,
-        locationLabel: locLabel,
+        equipmentLabel,
+        locationLabel,
         workDescription: workDescription.trim(),
         technicianName: req.user!.fullName,
       });

@@ -167,36 +167,27 @@ export default function EquipmentPage() {
     <AppShell title="ทะเบียนอุปกรณ์และประเภท" allowedRoles={['admin', 'officer']}>
       {error && <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
-        <div className="flex gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-5">
+        <div className="flex gap-2 overflow-x-auto pb-1 sm:pb-0">
           <button
             onClick={() => setTab('equipment')}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold ${tab === 'equipment' ? 'bg-[#2865B5] text-white' : 'bg-white border border-slate-200 text-slate-600'}`}
+            className={`px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 ${tab === 'equipment' ? 'bg-[#2865B5] text-white' : 'bg-white border border-slate-200 text-slate-600'}`}
           >
             ทะเบียนอุปกรณ์ ({items.length})
           </button>
           <button
             onClick={() => setTab('categories')}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold ${tab === 'categories' ? 'bg-[#2865B5] text-white' : 'bg-white border border-slate-200 text-slate-600'}`}
+            className={`px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 ${tab === 'categories' ? 'bg-[#2865B5] text-white' : 'bg-white border border-slate-200 text-slate-600'}`}
           >
             ประเภทอุปกรณ์ ({categories.length})
           </button>
         </div>
-        <Link
-          href="/equipment/scan"
-          className="inline-flex items-center gap-2 bg-[#142B4A] hover:bg-[#1e3d66] text-white px-4 py-2 rounded-lg text-sm font-semibold transition"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 7h3v3H7V7zm7 0h3v3h-3V7zm-7 7h3v3H7v-3zm7 0h3v3h-3v-3z" />
-          </svg>
-          สแกน QR / Barcode
-        </Link>
       </div>
 
       {tab === 'equipment' ? (
         <div className="space-y-5">
           {isAdmin && (
-            <form onSubmit={addEquipment} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <form onSubmit={addEquipment} className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
               <div className="font-bold text-sm text-[#142B4A]">เพิ่มอุปกรณ์ใหม่</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <input required placeholder="รหัสครุภัณฑ์ (เช่น EQ-0005) *" value={eqForm.code} onChange={(e) => setEqForm({ ...eqForm, code: e.target.value })} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
@@ -219,8 +210,8 @@ export default function EquipmentPage() {
             </form>
           )}
 
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
-            <div className="p-4 border-b border-slate-200">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="p-3.5 sm:p-4 border-b border-slate-200">
               <input
                 type="text"
                 value={q}
@@ -229,7 +220,41 @@ export default function EquipmentPage() {
                 className="w-full sm:w-80 border border-slate-300 rounded-lg px-3 py-2 text-sm"
               />
             </div>
-            <table className="w-full text-left border-collapse min-w-[700px]">
+
+            {/* มุมมองการ์ดสำหรับสมาร์ทโฟน */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {filtered.map((eq) => {
+                const st = EQUIP_STATUS_LABEL[eq.status] || { label: eq.status, cls: 'bg-slate-100 text-slate-700' };
+                return (
+                  <div key={eq.id} className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-mono text-xs font-bold text-[#2865B5] mr-2">{eq.code}</span>
+                        <span className="font-semibold text-sm text-slate-800">{eq.name}</span>
+                        <div className="text-xs text-slate-400 mt-0.5">{[eq.brand, eq.model].filter(Boolean).join(' ') || '-'}</div>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${st.cls}`}>{st.label}</span>
+                    </div>
+                    <div className="text-xs text-slate-600 space-y-0.5">
+                      <div>ประเภท: {eq.category?.name || '-'} · ซ่อมแล้ว {eq.completedRepairCount ?? 0} ครั้ง</div>
+                      <div>สถานที่: {formatBuilding(eq.building)}</div>
+                      {eq.serialNumber && <div className="font-mono text-slate-500">S/N: {eq.serialNumber}</div>}
+                    </div>
+                    <div className="flex items-center justify-end gap-3 pt-1">
+                      {isAdmin && (
+                        <button onClick={() => deleteEquipment(eq.id)} className="px-2 py-1.5 text-xs text-red-600 font-medium">
+                          ลบ
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* ตารางสำหรับแท็บเล็ตและคอมพิวเตอร์ */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[700px]">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                   <th className="p-3.5">รหัส</th>
@@ -258,32 +283,20 @@ export default function EquipmentPage() {
                       <td className="p-3.5 text-center">
                         <span
                           className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${
-                            (eq.repairCount ?? 0) >= 3
+                            (eq.completedRepairCount ?? 0) >= 3
                               ? 'bg-red-100 text-red-700'
-                              : (eq.repairCount ?? 0) > 0
+                              : (eq.completedRepairCount ?? 0) > 0
                                 ? 'bg-blue-50 text-[#2865B5]'
                                 : 'bg-slate-100 text-slate-500'
                           }`}
                         >
-                          {eq.repairCount ?? 0} ครั้ง
+                          {eq.completedRepairCount ?? 0} ครั้ง
                         </span>
-                        {(eq.repairCount ?? 0) > (eq.completedRepairCount ?? 0) && (
-                          <div className="text-[11px] text-slate-400 mt-0.5">
-                            เสร็จแล้ว {eq.completedRepairCount ?? 0}
-                          </div>
-                        )}
                       </td>
                       <td className="p-3.5">
                         <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${st.cls}`}>{st.label}</span>
                       </td>
                       <td className="p-3.5 text-right space-x-3 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => openCodeModal(eq)}
-                          className="text-xs text-[#2865B5] hover:underline font-semibold"
-                        >
-                          QR / Barcode
-                        </button>
                         {isAdmin && (
                           <button onClick={() => deleteEquipment(eq.id)} className="text-xs text-red-600 hover:underline font-medium">
                             ลบ
@@ -295,28 +308,29 @@ export default function EquipmentPage() {
                 })}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       ) : (
         <div className="space-y-5">
           {isAdmin && (
-            <form onSubmit={addCategory} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-wrap gap-3">
-              <input required placeholder="ชื่อประเภทอุปกรณ์ *" value={catForm.name} onChange={(e) => setCatForm({ ...catForm, name: e.target.value })} className="flex-1 min-w-[200px] border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-              <input placeholder="รายละเอียด" value={catForm.description} onChange={(e) => setCatForm({ ...catForm, description: e.target.value })} className="flex-1 min-w-[200px] border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-              <button type="submit" className="bg-[#2865B5] hover:bg-[#1f5399] text-white rounded-lg px-4 py-2 text-sm font-semibold">
+            <form onSubmit={addCategory} className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:flex-wrap gap-3">
+              <input required placeholder="ชื่อประเภทอุปกรณ์ *" value={catForm.name} onChange={(e) => setCatForm({ ...catForm, name: e.target.value })} className="w-full sm:flex-1 sm:min-w-[200px] border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <input placeholder="รายละเอียด" value={catForm.description} onChange={(e) => setCatForm({ ...catForm, description: e.target.value })} className="w-full sm:flex-1 sm:min-w-[200px] border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <button type="submit" className="w-full sm:w-auto bg-[#2865B5] hover:bg-[#1f5399] text-white rounded-lg px-4 py-2 text-sm font-semibold">
                 + เพิ่มประเภท
               </button>
             </form>
           )}
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-100">
             {categories.map((c) => (
-              <div key={c.id} className="p-4 flex items-center justify-between">
-                <div>
+              <div key={c.id} className="p-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <div className="font-semibold text-sm text-slate-800">{c.name}</div>
                   <div className="text-xs text-slate-400">{c.description || 'ไม่มีคำอธิบาย'} · {c._count?.equipment ?? 0} รายการ</div>
                 </div>
                 {isAdmin && (
-                  <button onClick={() => deleteCategory(c.id)} className="text-xs text-red-600 hover:underline font-medium">
+                  <button onClick={() => deleteCategory(c.id)} className="text-xs text-red-600 hover:underline font-medium shrink-0">
                     ลบ
                   </button>
                 )}
@@ -329,7 +343,7 @@ export default function EquipmentPage() {
       {/* Modal แสดง/พิมพ์ QR Code & Barcode */}
       {codeModal && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setCodeModal(null)}>
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4 text-center" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-xl space-y-4 text-center max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-base text-[#142B4A]">QR Code / Barcode อุปกรณ์</h3>
               <button type="button" onClick={() => setCodeModal(null)} className="text-slate-400 hover:text-slate-600 text-lg leading-none">
@@ -368,7 +382,7 @@ export default function EquipmentPage() {
               <div className="text-xs text-slate-500 mt-0.5">{formatBuilding(codeModal.eq.building)}</div>
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <a
                 href={codeModal.mode === 'qr' ? codeModal.qrDataUrl : codeModal.barcodeDataUrl}
                 download={`${codeModal.eq.code}-${codeModal.mode}.png`}

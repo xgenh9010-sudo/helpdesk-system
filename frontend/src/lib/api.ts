@@ -57,7 +57,6 @@ export interface Equipment {
   buildingId?: number | null;
   category?: EquipmentCategory | null;
   building?: Building | null;
-  repairCount?: number;
   completedRepairCount?: number;
 }
 
@@ -136,7 +135,9 @@ export interface RepairRequestItem {
   workLogs?: Array<{
     id: number;
     workDescription: string;
-    laborCost?: string | null;
+    partsUsed?: string | null;
+    partsCost?: string | null;
+    specUpgradeNote?: string | null;
     startedAt?: string | null;
     completedAt?: string | null;
     createdAt: string;

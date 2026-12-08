@@ -109,7 +109,13 @@ export default function EquipmentScanPage() {
         scannerRef.current = html5QrCode;
         await html5QrCode.start(
           { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 260, height: 180 } },
+          {
+            fps: 10,
+            qrbox: (viewfinderWidth, viewfinderHeight) => ({
+              width: Math.max(120, Math.min(260, Math.floor(viewfinderWidth * 0.78))),
+              height: Math.max(100, Math.min(180, Math.floor(viewfinderHeight * 0.6))),
+            }),
+          },
           async (decodedText) => {
             await stopCamera();
             await lookupEquipment(decodedText);
@@ -161,20 +167,20 @@ export default function EquipmentScanPage() {
     <AppShell title="สแกน QR / Barcode อุปกรณ์" allowedRoles={['admin', 'officer', 'technician']}>
       <div className="max-w-4xl mx-auto space-y-5">
         {/* แผงสแกนและค้นหา */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-bold text-base text-[#142B4A]">ตรวจสอบข้อมูลอุปกรณ์ด้วย QR Code / Barcode</h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 mt-0.5">
                 สแกนผ่านกล้อง, อัปโหลดรูปภาพ, ใช้เครื่องยิง Barcode หรือกรอกรหัสครุภัณฑ์ / Serial Number เพื่อเช็คสถานะและประวัติการซ่อม
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col sm:flex-row flex-wrap gap-2 w-full sm:w-auto">
               {!scanning ? (
                 <button
                   type="button"
                   onClick={startCamera}
-                  className="inline-flex items-center gap-2 bg-[#2865B5] hover:bg-[#1f5399] text-white px-4 py-2 rounded-lg text-sm font-semibold transition"
+                  className="inline-flex items-center justify-center gap-2 bg-[#2865B5] hover:bg-[#1f5399] text-white px-4 py-2.5 sm:py-2 rounded-lg text-sm font-semibold transition w-full sm:w-auto"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
@@ -186,7 +192,7 @@ export default function EquipmentScanPage() {
                 <button
                   type="button"
                   onClick={stopCamera}
-                  className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition"
+                  className="inline-flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 sm:py-2 rounded-lg text-sm font-semibold transition w-full sm:w-auto"
                 >
                   ปิดกล้อง
                 </button>
@@ -195,7 +201,7 @@ export default function EquipmentScanPage() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-4 py-2 rounded-lg text-sm font-semibold transition"
+                className="inline-flex items-center justify-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-4 py-2.5 sm:py-2 rounded-lg text-sm font-semibold transition w-full sm:w-auto"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -284,7 +290,7 @@ export default function EquipmentScanPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-sm">
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 text-sm">
                 <div>
                   <div className="text-xs text-slate-400 mb-0.5">ประเภทอุปกรณ์</div>
                   <div className="font-medium text-slate-800">{result.category?.name || '-'}</div>
@@ -304,14 +310,9 @@ export default function EquipmentScanPage() {
                   <div className="font-medium text-slate-800">{formatBuilding(result.building)}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400 mb-0.5">จำนวนการซ่อม</div>
+                  <div className="text-xs text-slate-400 mb-0.5">จำนวนการซ่อม (เสร็จแล้ว)</div>
                   <div className="font-bold text-[#2865B5]">
-                    {result.repairCount ?? 0} ครั้ง
-                    {(result.repairCount ?? 0) > (result.completedRepairCount ?? 0) && (
-                      <span className="text-xs font-normal text-slate-400 ml-1">
-                        (เสร็จแล้ว {result.completedRepairCount ?? 0})
-                      </span>
-                    )}
+                    {result.completedRepairCount ?? 0} ครั้ง
                   </div>
                 </div>
               </div>

@@ -101,7 +101,7 @@ export default function NewRepairPage() {
 
   return (
     <AppShell title="แจ้งซ่อมอุปกรณ์ / สถานที่" allowedRoles={['user', 'officer', 'admin']}>
-      <div className="max-w-2xl mx-auto bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+      <div className="max-w-2xl mx-auto bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-6">
         <h2 className="text-base font-bold text-[#142B4A] mb-1">กรอกรายละเอียดคำร้องแจ้งซ่อม</h2>
         <p className="text-xs text-slate-500 mb-5">หลังจากส่งคำร้องแล้วจะไม่สามารถแก้ไขหรือลบได้</p>
 
@@ -111,7 +111,7 @@ export default function NewRepairPage() {
           {/* ประเภทการแจ้งซ่อม */}
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1.5">ประเภทการแจ้งซ่อม</label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setRepairType('equipment')}
@@ -295,18 +295,18 @@ export default function NewRepairPage() {
             )}
           </div>
 
-          <div className="pt-2 flex justify-end gap-2">
+          <div className="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             <button
               type="button"
               onClick={() => router.back()}
-              className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2 rounded-lg bg-[#2865B5] hover:bg-[#1f5399] disabled:opacity-60 text-white text-sm font-semibold"
+              className="w-full sm:w-auto px-5 py-2.5 sm:py-2 rounded-lg bg-[#2865B5] hover:bg-[#1f5399] disabled:opacity-60 text-white text-sm font-semibold"
             >
               {submitting ? 'กำลังบันทึก...' : 'ส่งคำร้องแจ้งซ่อม'}
             </button>

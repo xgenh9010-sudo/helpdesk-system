@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Prompt } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
@@ -13,10 +13,15 @@ export const metadata: Metadata = {
   description: 'ระบบบริหารจัดการการแจ้งซ่อมอุปกรณ์และสถานที่ภายในคณะ',
 };
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="th">
-      <body className={`${prompt.className} bg-[#F5F7FB] text-slate-800 antialiased`}>
+      <body className={`${prompt.className} bg-[#F5F7FB] text-slate-800 antialiased overflow-x-hidden`}>
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

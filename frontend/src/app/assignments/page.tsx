@@ -89,13 +89,13 @@ export default function AssignmentsPage() {
           requests.map((r) => {
             const currentTech = r.assignments[0]?.technician;
             return (
-              <div key={r.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="space-y-1">
+              <div key={r.id} className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link href={`/repairs/${r.id}`} className="font-mono font-bold text-sm text-[#2865B5] hover:underline">
                       #{r.id}
                     </Link>
-                    <span className="font-bold text-slate-800">{r.title}</span>
+                    <span className="font-bold text-slate-800 break-words">{r.title}</span>
                     <span className={`px-2 py-0.5 rounded text-xs font-medium ${PRIORITY_META[r.priority].badge}`}>
                       {PRIORITY_META[r.priority].label}
                     </span>
@@ -112,11 +112,11 @@ export default function AssignmentsPage() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 lg:min-w-[420px]">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto lg:min-w-[420px]">
                   <select
                     value={selectedTech[r.id] || ''}
                     onChange={(e) => setSelectedTech((p) => ({ ...p, [r.id]: e.target.value }))}
-                    className="flex-1 min-w-[160px] border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                    className="w-full sm:flex-1 sm:min-w-[160px] border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
                   >
                     <option value="">-- เลือกช่าง --</option>
                     {techs.map((t) => (
@@ -128,24 +128,26 @@ export default function AssignmentsPage() {
                     value={notes[r.id] || ''}
                     onChange={(e) => setNotes((p) => ({ ...p, [r.id]: e.target.value }))}
                     placeholder="หมายเหตุ"
-                    className="w-36 border border-slate-300 rounded-lg px-2.5 py-2 text-sm"
+                    className="w-full sm:w-36 border border-slate-300 rounded-lg px-2.5 py-2 text-sm"
                   />
-                  <button
-                    disabled={busyId === r.id || !selectedTech[r.id]}
-                    onClick={() => assign(r.id)}
-                    className="px-4 py-2 rounded-lg bg-[#2865B5] hover:bg-[#1f5399] disabled:opacity-50 text-white text-xs font-semibold"
-                  >
-                    มอบหมาย
-                  </button>
-                  {(r.status === 'pending' || r.status === 'approved') && (
+                  <div className="flex gap-2">
                     <button
-                      disabled={busyId === r.id}
-                      onClick={() => reject(r.id)}
-                      className="px-3 py-2 rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 text-xs font-semibold"
+                      disabled={busyId === r.id || !selectedTech[r.id]}
+                      onClick={() => assign(r.id)}
+                      className="flex-1 sm:flex-none px-4 py-2 rounded-lg bg-[#2865B5] hover:bg-[#1f5399] disabled:opacity-50 text-white text-xs font-semibold"
                     >
-                      ปฏิเสธ
+                      มอบหมาย
                     </button>
-                  )}
+                    {(r.status === 'pending' || r.status === 'approved') && (
+                      <button
+                        disabled={busyId === r.id}
+                        onClick={() => reject(r.id)}
+                        className="flex-1 sm:flex-none px-3 py-2 rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 text-xs font-semibold"
+                      >
+                        ปฏิเสธ
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );

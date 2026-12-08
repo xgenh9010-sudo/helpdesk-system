@@ -33,13 +33,13 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#F5F7FB] p-4">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
-        <div className="bg-white border-b border-slate-200 p-6 text-center">
-          <img src="/logo.png" alt="PSU Learning Resources Center Logo" className="w-72 h-auto object-contain mx-auto mb-3" />
-          <h1 className="text-xl font-bold tracking-wide text-[#142B4A]">ระบบแจ้งซ่อมอุปกรณ์</h1>
+        <div className="bg-white border-b border-slate-200 p-5 sm:p-6 text-center">
+          <img src="/logo.png" alt="PSU Learning Resources Center Logo" className="w-56 sm:w-72 max-w-full h-auto object-contain mx-auto mb-3" />
+          <h1 className="text-lg sm:text-xl font-bold tracking-wide text-[#142B4A]">ระบบแจ้งซ่อมอุปกรณ์</h1>
           <p className="text-xs text-slate-500 mt-1">Equipment Repair Management System</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded-lg">
               {error}
@@ -78,24 +78,26 @@ export default function LoginPage() {
             {submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
           </button>
 
-          <div className="pt-4 border-t border-slate-200">
-            <div className="text-xs text-slate-500 mb-2">บัญชีทดสอบ (รหัสผ่าน: <code className="bg-slate-100 px-1 rounded">password123</code>)</div>
-            <div className="grid grid-cols-2 gap-2">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  onClick={() => {
-                    setEmail(acc.email);
-                    setPassword('password123');
-                  }}
-                  className="text-left text-xs px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700"
-                >
-                  {acc.label}
-                </button>
-              ))}
+          {process.env.NODE_ENV !== 'production' && (
+            <div className="pt-4 border-t border-slate-200">
+              <div className="text-xs text-slate-500 mb-2">บัญชีทดสอบ (รหัสผ่าน: <code className="bg-slate-100 px-1 rounded">password123</code>)</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {DEMO_ACCOUNTS.map((acc) => (
+                  <button
+                    key={acc.email}
+                    type="button"
+                    onClick={() => {
+                      setEmail(acc.email);
+                      setPassword('password123');
+                    }}
+                    className="text-left text-xs px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700"
+                  >
+                    {acc.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </form>
       </div>
     </div>

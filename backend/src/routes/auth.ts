@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma';
 import { requireAuth, signToken } from '../lib/auth';
 import { handleError, isNonEmptyString, isValidEmail } from '../lib/http';
 import { createRateLimiter } from '../lib/rateLimit';
+import { logActivity } from '../lib/activityLog';
 
 const router = Router();
 
@@ -11,6 +12,8 @@ const loginLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: 'เข้าสู่ระบบผิดพลาดหลายครั้ง กรุณารอสักครู่แล้วลองใหม่',
+  skipSuccessfulRequests: true,
+  enabled: process.env.NODE_ENV === 'production',
 });
 
 const publicUser = {
@@ -32,6 +35,14 @@ router.post('/login', loginLimiter, async (req, res) => {
     if (!user.isActive) return res.status(403).json({ error: 'บัญชีนี้ถูกระงับการใช้งาน' });
     const token = signToken({ id: user.id, role: user.role, fullName: user.fullName, email: user.email });
     const profile = await prisma.user.findUnique({ where: { id: user.id }, select: publicUser });
+    void logActivity({
+      userId: user.id,
+      action: 'login',
+      entityType: 'user',
+      entityId: user.id,
+      detail: `${user.fullName} (${user.role}) เข้าสู่ระบบ`,
+      req,
+    });
     res.json({ token, user: profile });
   } catch (e) {
     handleError(res, e);

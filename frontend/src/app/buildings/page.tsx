@@ -48,7 +48,7 @@ export default function BuildingsPage() {
     <AppShell title="ข้อมูลอาคารและห้อง" allowedRoles={['admin']}>
       {error && <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>}
 
-      <form onSubmit={handleAdd} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm mb-6 space-y-3">
+      <form onSubmit={handleAdd} className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm mb-6 space-y-3">
         <div className="font-bold text-sm text-[#142B4A]">เพิ่มข้อมูลอาคาร / ห้อง</div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <input required placeholder="ชื่ออาคาร *" value={form.buildingName} onChange={(e) => setForm({ ...form, buildingName: e.target.value })} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
@@ -62,7 +62,31 @@ export default function BuildingsPage() {
         </div>
       </form>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+      {/* มุมมองการ์ดสำหรับสมาร์ทโฟน */}
+      <div className="md:hidden space-y-3">
+        {items.map((b) => (
+          <div key={b.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                {b.buildingCode && (
+                  <span className="font-mono text-xs bg-blue-50 text-[#2865B5] font-bold px-2 py-0.5 rounded">
+                    {b.buildingCode}
+                  </span>
+                )}
+                <span className="font-semibold text-sm text-slate-800">{b.buildingName}</span>
+              </div>
+              <div className="text-xs text-slate-500">
+                ชั้น {b.floorNumber || '-'} · ห้อง {b.roomNumber || '-'} {b.roomName ? `(${b.roomName})` : ''}
+              </div>
+            </div>
+            <button onClick={() => handleDelete(b.id)} className="text-xs text-red-600 hover:underline font-medium shrink-0 py-1 px-2">
+              ลบ
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
         <table className="w-full text-left border-collapse min-w-[600px]">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">

@@ -229,7 +229,7 @@ router.delete('/equipment-categories/:id', requireRole('admin'), async (req, res
 // ================= 5. ทะเบียนอุปกรณ์ (equipment) =================
 router.get('/equipment', async (_req, res) => {
   try {
-    const [items, activeOrDoneCounts, completedCounts] = await Promise.all([
+    const [items, completedCounts] = await Promise.all([
       prisma.equipment.findMany({
         include: {
           category: true,
@@ -239,21 +239,14 @@ router.get('/equipment', async (_req, res) => {
       }),
       prisma.repairRequest.groupBy({
         by: ['equipmentId'],
-        where: { equipmentId: { not: null }, status: { notIn: ['rejected', 'cancelled'] } },
-        _count: { _all: true },
-      }),
-      prisma.repairRequest.groupBy({
-        by: ['equipmentId'],
         where: { equipmentId: { not: null }, status: 'completed' },
         _count: { _all: true },
       }),
     ]);
-    const repairMap = new Map(activeOrDoneCounts.map((c) => [c.equipmentId!, c._count._all]));
     const completedMap = new Map(completedCounts.map((c) => [c.equipmentId!, c._count._all]));
     res.json(
       items.map((eq) => ({
         ...eq,
-        repairCount: repairMap.get(eq.id) ?? 0,
         completedRepairCount: completedMap.get(eq.id) ?? 0,
       }))
     );
@@ -293,17 +286,11 @@ router.get('/equipment/lookup', requireRole('admin', 'officer', 'technician'), a
     });
 
     if (!equipment) throw new HttpError(404, `ไม่พบอุปกรณ์รหัส "${raw}" ในระบบ`);
-    const [repairCount, completedRepairCount] = await Promise.all([
-      prisma.repairRequest.count({
-        where: { equipmentId: equipment.id, status: { notIn: ['rejected', 'cancelled'] } },
-      }),
-      prisma.repairRequest.count({
-        where: { equipmentId: equipment.id, status: 'completed' },
-      }),
-    ]);
+    const completedRepairCount = await prisma.repairRequest.count({
+      where: { equipmentId: equipment.id, status: 'completed' },
+    });
     res.json({
       ...equipment,
-      repairCount,
       completedRepairCount,
     });
   } catch (e) { handleError(res, e); }
