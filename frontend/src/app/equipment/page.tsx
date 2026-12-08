@@ -182,6 +182,15 @@ export default function EquipmentPage() {
             ประเภทอุปกรณ์ ({categories.length})
           </button>
         </div>
+        <Link
+          href="/equipment/scan"
+          className="inline-flex items-center justify-center gap-2 bg-[#142B4A] hover:bg-[#1e3d66] text-white px-4 py-2 rounded-lg text-sm font-semibold transition w-full sm:w-auto"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 7h3v3H7V7zm7 0h3v3h-3V7zm-7 7h3v3H7v-3zm7 0h3v3h-3v-3z" />
+          </svg>
+          สแกน QR / Barcode
+        </Link>
       </div>
 
       {tab === 'equipment' ? (
